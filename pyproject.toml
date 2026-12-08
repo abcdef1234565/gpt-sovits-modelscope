@@ -27,7 +27,7 @@ dependencies = [
     "pandas",
     "psutil",
     "pyopenjtalk>=0.4.1",
-    "pypinyin",
+    "pypinyin==0.55.0",
     "pydantic<=2.10.6",
     "python_mecab_ko; sys_platform != 'win32'",
     "PyYAML",

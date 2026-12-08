@@ -1,5 +1,32 @@
-# ModelScope Gradio 4.44 CPU deployment (Python 3.10-3.12)
+# ModelScope installs requirements before copying application sources.
+# Keep this list standalone: do not use -e . or local project paths.
 --extra-index-url https://download.pytorch.org/whl/cpu
 gradio==4.44.0
 huggingface_hub>=0.23.2,<0.26
--e .
+av
+einops
+fast-langdetect>=0.3.1
+fastapi[standard]>=0.115.2
+g2p_en
+g2pk2
+jieba_fast
+ko_pron
+matplotlib
+numpy<2.0
+nltk
+packaging
+pandas
+psutil
+pyopenjtalk>=0.4.1
+pypinyin==0.55.0
+pydantic<=2.10.6
+python_mecab_ko; sys_platform != 'win32'
+PyYAML
+split-lang
+starlette<1.0
+tokenizers
+ToJyutping
+torch>=2.4
+tqdm
+uvicorn[standard]
+wordsegment
