@@ -1,4 +1,6 @@
 """Download only upstream v2 inference assets from public ModelScope repositories."""
+import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -20,6 +22,11 @@ FILES = [
  'pretrained_models/gsv-v2final-pretrained/s2G2333k.pth',
 ]
 G2PW = ['MONOPHONIC_CHARS.txt', 'POLYPHONIC_CHARS.txt', 'config.py', 'g2pw.pth', 'record.log']
+G2PW_STATIC = {
+    'bopomofo_to_pinyin_wo_tune_dict.json': ('7d52bb851d2508f7f6faec06bdf4baadb1e49cab', 7739),
+    'char_bopomofo_dict.json': ('83c5cebb9f5f6fc170c6c00fb964e091318fe0e2', 1851164),
+}
+G2PW_STATIC_BASE = 'https://gh-proxy.com/https://raw.githubusercontent.com/GitYCC/g2pW/master/g2pw/'
 
 
 def download(url, destination):
@@ -42,6 +49,48 @@ def download(url, destination):
     finally:
         if temporary is not None and temporary.exists():
             temporary.unlink()
+
+
+def prepare_g2pw_static(data):
+    """Install verified upstream dictionaries before the lazy Chinese frontend loads."""
+    bundled = Path(__file__).resolve().parent / 'assets/g2pw'
+    target = Path(data) / 'GPT_SoVITS/text/G2PWModel'
+    target.mkdir(parents=True, exist_ok=True)
+
+    def verified(raw, expected_sha, expected_size):
+        digest = hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+        if len(raw) != expected_size or digest != expected_sha:
+            raise ValueError('G2PW static dictionary checksum mismatch')
+        value = json.loads(raw)
+        if not isinstance(value, dict) or not value:
+            raise ValueError('G2PW static dictionary must be a nonempty JSON object')
+
+    for name, (sha, size) in G2PW_STATIC.items():
+        destination = target / name
+        if destination.is_file():
+            try:
+                verified(destination.read_bytes(), sha, size)
+                print('[g2pw] cached:', name, flush=True)
+                continue
+            except (ValueError, UnicodeError):
+                print('[g2pw] repairing:', name, flush=True)
+        source = bundled / name
+        if source.is_file():
+            raw = source.read_bytes()
+        else:
+            with urllib.request.urlopen(G2PW_STATIC_BASE + name, timeout=30) as response:
+                raw = response.read()
+        verified(raw, sha, size)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=target, delete=False) as output:
+                temporary = Path(output.name)
+                output.write(raw)
+            temporary.replace(destination)
+        finally:
+            if temporary is not None and temporary.exists():
+                temporary.unlink()
+        print('[g2pw] ready:', name, flush=True)
 
 
 NLTK_PACKAGES = (
@@ -118,6 +167,7 @@ def prepare_nltk(data):
 def prepare():
     root = Path(__file__).resolve().parent
     data = Path(os.environ.get('GPT_SOVITS_DATA_DIR', root)).resolve()
+    prepare_g2pw_static(data)
     for relative in FILES:
         download(BASE + relative, data / 'GPT_SoVITS' / relative)
     for name in G2PW:
