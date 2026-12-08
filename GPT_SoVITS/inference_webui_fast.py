@@ -563,6 +563,9 @@ with gr.Blocks(title="GPT-SoVITS WebUI", analytics_enabled=False, js=js, css=css
         gr.Markdown(value=i18n("后续将支持转音素、手工修改音素、语音合成分步执行。"))
 
 if __name__ == "__main__":
+    before_launch = globals().get("_before_gradio_launch")
+    if before_launch is not None:
+        before_launch()
     app.queue(default_concurrency_limit=1, max_size=8).launch(
         server_name="0.0.0.0",
         inbrowser=False,
